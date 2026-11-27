@@ -42,6 +42,7 @@ urlpatterns = [
     ),
     path("api/transcribe/", views.TranscribeUploadView.as_view()),
     path("api/servers/<int:server_id>/search/", views.MessageSearchView.as_view()),
+    path("api/servers/<int:server_id>/files/", views.MessageFilesView.as_view()),
     path(
         "api/servers/<int:server_id>/channels/<int:channel_id>/upload/",
         views.MessageUploadView.as_view(),

@@ -329,6 +329,54 @@ class MessageSearchView(APIView):
         return Response({"results": results})
 
 
+IMAGE_FILE_PATTERN = r"\.(png|jpe?g|gif|webp|bmp|avif|svg)$"
+AUDIO_FILE_PATTERN = r"\.(webm|mp3|m4a|aac|wav|ogg|opus|flac)$"
+
+
+class MessageFilesView(APIView):
+    def get(self, request, server_id):
+        server, membership = get_membership_or_none(request.user, server_id)
+        if membership is None:
+            return Response({"error": "Not a member of this server."}, status=status.HTTP_403_FORBIDDEN)
+        qs = (
+            Message.objects.filter(channel__server=server, attachment__isnull=False)
+            .exclude(attachment="")
+            .select_related("author", "channel", "reply_to__author")
+            .order_by("-id")
+        )
+        channel_id = request.query_params.get("channel_id")
+        if channel_id:
+            try:
+                qs = qs.filter(channel_id=int(channel_id))
+            except (TypeError, ValueError):
+                return Response({"error": "Invalid channel_id parameter."}, status=status.HTTP_400_BAD_REQUEST)
+        kind = request.query_params.get("kind")
+        if kind == "images":
+            qs = qs.filter(attachment__iregex=IMAGE_FILE_PATTERN)
+        elif kind == "audio":
+            qs = qs.filter(attachment__iregex=AUDIO_FILE_PATTERN)
+        elif kind == "files":
+            qs = qs.exclude(attachment__iregex=IMAGE_FILE_PATTERN).exclude(
+                attachment__iregex=AUDIO_FILE_PATTERN
+            )
+        before = request.query_params.get("before")
+        if before:
+            try:
+                qs = qs.filter(id__lt=int(before))
+            except (TypeError, ValueError):
+                return Response({"error": "Invalid before parameter."}, status=status.HTTP_400_BAD_REQUEST)
+        messages = list(qs.all()[:50])
+        return Response(
+            {
+                "results": [
+                    {**MessageSerializer(message).data, "channel_name": message.channel.name}
+                    for message in messages
+                ],
+                "has_more": len(messages) == 50,
+            }
+        )
+
+
 class MessageUploadView(APIView):
     def post(self, request, server_id, channel_id):
         server, membership = get_membership_or_none(request.user, server_id)

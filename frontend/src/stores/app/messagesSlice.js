@@ -99,6 +99,17 @@ export const createMessagesSlice = (set, get) => ({
     return data.results
   },
 
+  fetchFiles: async ({ channelId = null, kind = '', before = null } = {}) => {
+    const serverId = get().activeServerId
+    if (!serverId) return { results: [], has_more: false }
+    const params = new URLSearchParams()
+    if (channelId) params.set('channel_id', channelId)
+    if (kind) params.set('kind', kind)
+    if (before) params.set('before', before)
+    const { data } = await api.get(`/servers/${serverId}/files/?${params}`)
+    return data
+  },
+
   jumpToMessage: async (channelId, messageId) => {
     set({ activeChannelId: channelId, jumpTargetId: messageId, activeMessageId: messageId })
     const state = get()

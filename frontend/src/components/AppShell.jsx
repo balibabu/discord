@@ -17,6 +17,7 @@ import AddMemberModal from './modals/AddMemberModal'
 import ChannelSettingsModal from './modals/ChannelSettingsModal'
 import ProfileSettingsModal from './modals/ProfileSettingsModal'
 import ServerSettingsModal from './modals/ServerSettingsModal'
+import FilesModal from './modals/FilesModal'
 import SessionConflictModal from './modals/SessionConflictModal'
 
 export default function AppShell() {
@@ -138,6 +139,7 @@ export default function AppShell() {
           onAddChannel={() => setModal('channel')}
           onChannelSettings={(channel) => setModal({ type: 'channel-settings', channel })}
           onServerSettings={() => setModal('server-settings')}
+          onServerFiles={() => setModal('files')}
           onOpenProfile={() => setModal('profile')}
           onCloseDrawer={() => setLeftOpen(false)}
         />
@@ -179,6 +181,7 @@ export default function AppShell() {
         <ChannelSettingsModal channel={modal.channel} onClose={() => setModal(null)} />
       )}
       {modal === 'server-settings' && <ServerSettingsModal onClose={() => setModal(null)} />}
+      {modal === 'files' && <FilesModal onClose={() => setModal(null)} />}
       <SessionConflictModal />
     </div>
   )

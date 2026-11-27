@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Paperclip } from 'lucide-react'
 import { useApp } from '../stores/app'
 import DeleteMessageModal from './modals/DeleteMessageModal'
+import FilesModal from './modals/FilesModal'
 import ChatHeader from './chat/ChatHeader'
 import SearchPanel from './chat/SearchPanel'
 import PinnedBar from './chat/PinnedBar'
@@ -12,6 +13,7 @@ export default function ChatArea({ onOpenLeft, rightOpen, onToggleRight }) {
   const { serverDetail, activeChannelId, deleteMessage } = useApp()
   const [dragOver, setDragOver] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [filesOpen, setFilesOpen] = useState(false)
   const [deleting, setDeleting] = useState(null)
   const composerRef = useRef(null)
   const channel = serverDetail?.channels.find((c) => c.id === activeChannelId)
@@ -53,8 +55,12 @@ export default function ChatArea({ onOpenLeft, rightOpen, onToggleRight }) {
         onToggleRight={onToggleRight}
         searchOpen={searchOpen}
         onToggleSearch={() => setSearchOpen((open) => !open)}
+        onOpenFiles={() => {
+          if (activeChannelId != null) setFilesOpen(true)
+        }}
       />
       {searchOpen && <SearchPanel onClose={() => setSearchOpen(false)} />}
+      {filesOpen && <FilesModal channelId={activeChannelId} onClose={() => setFilesOpen(false)} />}
       <PinnedBar channelId={activeChannelId} />
       <MessageList
         channelId={activeChannelId}

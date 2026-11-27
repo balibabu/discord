@@ -1,8 +1,8 @@
-import { Hash, Menu, MonitorOff, MonitorUp, Search, Users } from 'lucide-react'
+import { FolderOpen, Hash, Menu, MonitorOff, MonitorUp, Search, Users } from 'lucide-react'
 import { useVoice } from '../../stores/voice'
 import { startScreenShare, stopScreenShare } from '../../ws/rtc'
 
-export default function ChatHeader({ channel, onOpenLeft, rightOpen, onToggleRight, searchOpen, onToggleSearch }) {
+export default function ChatHeader({ channel, onOpenLeft, rightOpen, onToggleRight, searchOpen, onToggleSearch, onOpenFiles }) {
   const voice = useVoice()
   return (
     <header className="h-12 px-4 border-b border-[#1f2023] flex items-center justify-between shadow-sm shrink-0">
@@ -21,6 +21,13 @@ export default function ChatHeader({ channel, onOpenLeft, rightOpen, onToggleRig
           className={`p-1.5 rounded transition hover:bg-[#2b2d31] ${searchOpen ? 'text-white bg-[#2b2d31]' : 'hover:text-white'}`}
         >
           <Search className="w-5 h-5" />
+        </button>
+        <button
+          onClick={onOpenFiles}
+          title="Files in this channel"
+          className="p-1.5 rounded transition hover:bg-[#2b2d31] hover:text-white"
+        >
+          <FolderOpen className="w-5 h-5" />
         </button>
         {voice.inVoice && (
           <button

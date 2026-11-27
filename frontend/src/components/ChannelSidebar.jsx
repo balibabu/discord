@@ -1,15 +1,32 @@
-import { ChevronDown, Hash, Headphones, Menu, Mic, MicOff, MonitorUp, PhoneOff, Plus, Volume2, VolumeX, Activity, Settings } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, FolderOpen, Hash, Headphones, Menu, Mic, MicOff, MonitorUp, PhoneOff, Plus, Volume2, VolumeX, Activity, Settings } from 'lucide-react'
 import { useAuth } from '../stores/auth'
 import { useApp } from '../stores/app'
 import { useVoice } from '../stores/voice'
 import { joinVoice, leaveVoice, toggleMute, toggleDeafen } from '../ws/rtc'
 import Avatar from './Avatar'
 
-export default function ChannelSidebar({ onAddChannel, onChannelSettings, onServerSettings, onOpenProfile, onCloseDrawer }) {
+export default function ChannelSidebar({ onAddChannel, onChannelSettings, onServerSettings, onServerFiles, onOpenProfile, onCloseDrawer }) {
   const { serverDetail, activeServerId, activeChannelId, selectChannel, onlineByServer, unreadChannels, servers, serversLoaded } = useApp()
   const user = useAuth((s) => s.user)
   const voice = useVoice()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef(null)
   const online = (onlineByServer[activeServerId] || []).includes(user?.id)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (e) => {
+      if (!menuRef.current?.contains(e.target)) setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [menuOpen])
+
+  const pickMenuItem = (action) => {
+    setMenuOpen(false)
+    action?.()
+  }
 
   const footer = (
     <footer className="h-[52px] bg-[#232428] px-2 flex items-center justify-between shrink-0">
@@ -84,13 +101,38 @@ export default function ChannelSidebar({ onAddChannel, onChannelSettings, onServ
   return (
     <aside className="w-60 bg-[#2b2d31] flex flex-col h-full shrink-0 border-r border-[#1f2023]/40">
       <header
-        className="h-12 px-4 border-b border-[#1f2023] flex items-center justify-between font-semibold text-white cursor-pointer shadow-sm hover:bg-[#35373c]/60 transition"
-        onClick={() => onServerSettings?.()}
+        ref={menuRef}
+        className="relative h-12 px-4 border-b border-[#1f2023] flex items-center justify-between font-semibold text-white cursor-pointer shadow-sm hover:bg-[#35373c]/60 transition"
+        onClick={() => setMenuOpen((open) => !open)}
       >
         <span className="truncate font-bold tracking-wide flex items-center gap-2">
           <Menu className="md:hidden w-4 h-4 text-gray-400" />
           {serverDetail.name}
         </span>
+        <ChevronDown className={`w-4 h-4 text-gray-400 shrink-0 transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
+        {menuOpen && (
+          <div
+            className="absolute left-2 right-2 top-11 z-50 rounded-lg bg-[#1e1f22] border border-white/10 shadow-2xl p-1.5 font-normal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => pickMenuItem(onServerSettings)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded text-sm text-gray-200 hover:bg-[#35373c] transition text-left"
+            >
+              <Settings className="w-4 h-4 text-gray-400" />
+              Server Settings
+            </button>
+            <button
+              type="button"
+              onClick={() => pickMenuItem(onServerFiles)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded text-sm text-gray-200 hover:bg-[#35373c] transition text-left"
+            >
+              <FolderOpen className="w-4 h-4 text-gray-400" />
+              Server Files
+            </button>
+          </div>
+        )}
       </header>
 
       <div className="flex-1 overflow-y-auto px-2 py-3 space-y-4">

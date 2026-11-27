@@ -441,6 +441,96 @@ class UploadTests(TestCase):
         await other_comm.disconnect()
 
 
+class FilesListingTests(TestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username="filesowner", password="pass1234")
+        self.outsider = User.objects.create_user(username="filesoutsider", password="pass1234")
+        self.server = Server.objects.create(name="srv", owner=self.owner)
+        Membership.objects.create(server=self.server, user=self.owner, role=Membership.ROLE_OWNER)
+        self.channel = Channel.objects.create(server=self.server, name="general", type=Channel.TYPE_TEXT)
+        self.other = Channel.objects.create(server=self.server, name="random", type=Channel.TYPE_TEXT)
+        self.owner_token = Token.objects.create(user=self.owner)
+        self.outsider_token = Token.objects.create(user=self.outsider)
+        self.url = f"/api/servers/{self.server.id}/files/"
+        self.media_root = Path(tempfile.mkdtemp(prefix="nexus-test-media-"))
+        media_override = override_settings(MEDIA_ROOT=self.media_root)
+        media_override.enable()
+        self.addCleanup(media_override.disable)
+        self.addCleanup(shutil.rmtree, self.media_root, ignore_errors=True)
+
+    def _client(self, token):
+        from django.test import Client
+
+        client = Client()
+        client.defaults["HTTP_AUTHORIZATION"] = f"Token {token.key}"
+        return client
+
+    def _file_message(self, name, channel=None):
+        upload = SimpleUploadedFile(name, b"data", content_type="application/octet-stream")
+        return Message.objects.create(
+            channel=channel or self.channel, author=self.owner, content="", attachment=upload
+        )
+
+    def _names(self, **params):
+        response = self._client(self.owner_token).get(self.url, params)
+        self.assertEqual(response.status_code, 200)
+        return [r["attachment"]["name"] for r in response.json()["results"]]
+
+    def test_lists_only_attached_messages_newest_first(self):
+        Message.objects.create(channel=self.channel, author=self.owner, content="no file")
+        first = self._file_message("pic.png")
+        second = self._file_message("notes.pdf", channel=self.other)
+        response = self._client(self.owner_token).get(self.url)
+        data = response.json()
+        self.assertEqual([r["id"] for r in data["results"]], [second.id, first.id])
+        self.assertFalse(data["has_more"])
+        self.assertEqual(data["results"][0]["channel_name"], "random")
+        self.assertEqual(data["results"][0]["author"]["username"], "filesowner")
+        self.assertEqual(data["results"][0]["attachment"]["size"], 4)
+
+    def test_channel_filter(self):
+        self._file_message("pic.png")
+        self._file_message("song.mp3", channel=self.other)
+        self.assertEqual(self._names(channel_id=self.channel.id), ["pic.png"])
+        self.assertEqual(self._names(channel_id=self.other.id), ["song.mp3"])
+        self.assertEqual(self._names(channel_id=999999), [])
+        response = self._client(self.owner_token).get(self.url, {"channel_id": "abc"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_kind_filters_are_case_insensitive(self):
+        self._file_message("photo.JPG")
+        self._file_message("clip.WEBM")
+        self._file_message("archive.zip")
+        self.assertEqual(self._names(kind="images"), ["photo.JPG"])
+        self.assertEqual(self._names(kind="audio"), ["clip.WEBM"])
+        self.assertEqual(self._names(kind="files"), ["archive.zip"])
+        self.assertEqual(self._names(kind="bogus"), ["archive.zip", "clip.WEBM", "photo.JPG"])
+
+    def test_before_pagination(self):
+        messages = [self._file_message(f"file{index}.txt") for index in range(3)]
+        response = self._client(self.owner_token).get(self.url, {"before": messages[2].id})
+        data = response.json()
+        self.assertEqual([r["id"] for r in data["results"]], [messages[1].id, messages[0].id])
+        self.assertFalse(data["has_more"])
+        response = self._client(self.owner_token).get(self.url, {"before": "abc"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_has_more_at_page_limit(self):
+        messages = [self._file_message(f"file{index}.txt") for index in range(51)]
+        response = self._client(self.owner_token).get(self.url)
+        data = response.json()
+        self.assertEqual(len(data["results"]), 50)
+        self.assertTrue(data["has_more"])
+        self.assertEqual(data["results"][0]["id"], messages[-1].id)
+        older = self._client(self.owner_token).get(self.url, {"before": data["results"][-1]["id"]}).json()
+        self.assertEqual([r["id"] for r in older["results"]], [messages[0].id])
+        self.assertFalse(older["has_more"])
+
+    def test_rejects_non_member(self):
+        self._file_message("pic.png")
+        self.assertEqual(self._client(self.outsider_token).get(self.url).status_code, 403)
+
+
 class ChannelDeleteTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user(username="chdelowner", password="pass1234")

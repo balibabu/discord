@@ -1,3 +1,4 @@
+import re
 import threading
 
 from asgiref.sync import async_to_sync
@@ -359,6 +360,11 @@ class MessageFilesView(APIView):
             qs = qs.exclude(attachment__iregex=IMAGE_FILE_PATTERN).exclude(
                 attachment__iregex=AUDIO_FILE_PATTERN
             )
+        query = (request.query_params.get("q") or "").strip()
+        parts = [re.escape(part) for part in re.split(r"[\s_]+", query) if part]
+        if parts:
+            pattern = rf"{r'[\s_]*'.join(parts)}[^/]*$"
+            qs = qs.filter(attachment__iregex=pattern)
         before = request.query_params.get("before")
         if before:
             try:

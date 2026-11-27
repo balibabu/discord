@@ -506,6 +506,20 @@ class FilesListingTests(TestCase):
         self.assertEqual(self._names(kind="files"), ["archive.zip"])
         self.assertEqual(self._names(kind="bogus"), ["archive.zip", "clip.WEBM", "photo.JPG"])
 
+    def test_search_matches_file_name_only(self):
+        from datetime import date
+
+        self._file_message("Holiday Photo.JPG")
+        self._file_message("notes.pdf")
+        self._file_message("Holiday.pdf")
+        self.assertEqual(self._names(q="holiday"), ["Holiday.pdf", "Holiday_Photo.JPG"])
+        self.assertEqual(self._names(q="HOLIDAY PHOTO"), ["Holiday_Photo.JPG"])
+        self.assertEqual(self._names(q="holiday photo"), ["Holiday_Photo.JPG"])
+        self.assertEqual(self._names(q=".pdf"), ["Holiday.pdf", "notes.pdf"])
+        self.assertEqual(self._names(q="pdf", kind="images"), [])
+        self.assertEqual(self._names(q=str(date.today().year)), [])
+        self.assertEqual(self._names(q="   "), ["Holiday.pdf", "notes.pdf", "Holiday_Photo.JPG"])
+
     def test_before_pagination(self):
         messages = [self._file_message(f"file{index}.txt") for index in range(3)]
         response = self._client(self.owner_token).get(self.url, {"before": messages[2].id})

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { ChevronDown, FileAudio, FileText, FolderOpen, Loader2, MessageSquare, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, FileAudio, FileText, FolderOpen, Loader2, MessageSquare, Search, X } from 'lucide-react'
 import { useApp } from '../../stores/app'
 import { formatBytes, formatTimestamp, isAudioName, isImageName } from '../../lib/format'
 import ImageViewerModal from './ImageViewerModal'
@@ -88,12 +88,30 @@ export default function FilesModal({ channelId, onClose }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [viewing, setViewing] = useState(null)
+  const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
+  const searchTimer = useRef(null)
   const serverScope = channelId == null
   const channelName = serverDetail?.channels.find((c) => c.id === channelId)?.name
   const title = serverScope
     ? `Files in ${serverDetail?.name || 'server'}`
     : `Files in #${channelName || 'channel'}`
   const activeKind = KINDS.find((k) => k.id === kind)
+
+  useEffect(() => () => clearTimeout(searchTimer.current), [])
+
+  const handleSearch = (e) => {
+    const value = e.target.value
+    setSearch(value)
+    clearTimeout(searchTimer.current)
+    searchTimer.current = setTimeout(() => setQuery(value.trim()), 300)
+  }
+
+  const clearSearch = () => {
+    clearTimeout(searchTimer.current)
+    setSearch('')
+    setQuery('')
+  }
 
   useEffect(() => {
     const onKey = (e) => {
@@ -108,7 +126,7 @@ export default function FilesModal({ channelId, onClose }) {
     setLoading(true)
     setError('')
     setItems(null)
-    fetchFiles({ channelId, kind })
+    fetchFiles({ channelId, kind, q: query })
       .then((data) => {
         if (cancelled) return
         setItems(data.results)
@@ -123,12 +141,12 @@ export default function FilesModal({ channelId, onClose }) {
     return () => {
       cancelled = true
     }
-  }, [channelId, kind, fetchFiles])
+  }, [channelId, kind, query, fetchFiles])
 
   const loadMore = async () => {
     setLoading(true)
     try {
-      const data = await fetchFiles({ channelId, kind, before: items[items.length - 1].id })
+      const data = await fetchFiles({ channelId, kind, q: query, before: items[items.length - 1].id })
       setItems((current) => [...current, ...data.results])
       setHasMore(data.has_more)
     } catch {
@@ -169,21 +187,48 @@ export default function FilesModal({ channelId, onClose }) {
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 px-5 py-3 border-b border-[#1f2023] shrink-0">
-            {KINDS.map((k) => (
-              <button
-                key={k.id}
-                type="button"
-                onClick={() => setKind(k.id)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition ${
-                  kind === k.id
-                    ? 'bg-[#5865f2] text-white'
-                    : 'bg-[#2b2d31] text-gray-300 hover:bg-[#35373c]'
-                }`}
-              >
-                {k.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2 px-5 py-3 border-b border-[#1f2023] shrink-0">
+            <div className="flex items-center gap-1.5">
+              {KINDS.map((k) => (
+                <button
+                  key={k.id}
+                  type="button"
+                  onClick={() => setKind(k.id)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition ${
+                    kind === k.id
+                      ? 'bg-[#5865f2] text-white'
+                      : 'bg-[#2b2d31] text-gray-300 hover:bg-[#35373c]'
+                  }`}
+                >
+                  {k.label}
+                </button>
+              ))}
+            </div>
+            <div className="relative flex-1 min-w-44">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none" />
+              <input
+                value={search}
+                onChange={handleSearch}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && search) {
+                    e.stopPropagation()
+                    clearSearch()
+                  }
+                }}
+                placeholder="Search by file name"
+                className="w-full bg-[#1e1f22] rounded-lg pl-9 pr-8 py-1.5 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-[#5865f2]"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  title="Clear"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-gray-500 hover:text-white transition"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto p-5">
@@ -196,7 +241,9 @@ export default function FilesModal({ channelId, onClose }) {
                 </div>
               )
             ) : items.length === 0 ? (
-              <p className="text-sm text-gray-400 text-center py-10">{activeKind.empty}</p>
+              <p className="text-sm text-gray-400 text-center py-10">
+                {query ? `No results for "${query}"` : activeKind.empty}
+              </p>
             ) : kind === 'images' ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                 {items.map((m) => (

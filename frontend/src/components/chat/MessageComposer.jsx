@@ -12,6 +12,17 @@ import PendingAttachment from './PendingAttachment'
 const MAX_ATTACHMENTS = 10
 const TYPING_TIMEOUT_MS = 6000
 const TYPING_THROTTLE_MS = 2500
+const CLIPBOARD_IMAGE_NAME = /^image\.\w+$/i
+
+function timestampedName(file) {
+  if (!CLIPBOARD_IMAGE_NAME.test(file.name)) return file
+  const now = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  const date = [now.getFullYear(), pad(now.getMonth() + 1), pad(now.getDate())].join('-')
+  const time = [pad(now.getHours()), pad(now.getMinutes()), pad(now.getSeconds())].join('-')
+  const ext = file.name.slice(file.name.lastIndexOf('.'))
+  return new File([file], `screenshot-${date}_${time}${ext}`, { type: file.type, lastModified: file.lastModified })
+}
 
 function TypingIndicator({ users }) {
   const names = users.map((u) => u.username)
@@ -225,8 +236,9 @@ const MessageComposer = forwardRef(function MessageComposer({ channelId, channel
   }
 
   const handlePaste = (e) => {
-    addFiles(e.clipboardData?.files)
-    if (e.clipboardData?.files?.length) e.preventDefault()
+    const files = Array.from(e.clipboardData?.files || []).map(timestampedName)
+    addFiles(files)
+    if (files.length) e.preventDefault()
   }
 
   const handleKeyDown = (e) => {

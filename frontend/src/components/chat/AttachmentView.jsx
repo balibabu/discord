@@ -13,13 +13,13 @@ export default function AttachmentView({ attachment, transcript }) {
           type="button"
           onClick={() => setViewing(true)}
           title="View image"
-          className="mt-1 block w-80 max-w-full h-60 rounded-lg overflow-hidden border border-black/20 bg-[#2b2d31]"
+          className="mt-1 block w-fit max-w-full rounded-lg overflow-hidden border border-black/20 bg-[#2b2d31]"
         >
           <img
             src={attachment.url}
             alt={attachment.name}
             loading="lazy"
-            className="w-full h-full object-contain"
+            className="block max-h-60 max-w-full w-auto h-auto"
           />
         </button>
         {viewing && <ImageViewerModal attachment={attachment} onClose={() => setViewing(false)} />}

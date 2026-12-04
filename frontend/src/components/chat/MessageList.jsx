@@ -1,12 +1,19 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import { ArrowDown, ChevronDown, ChevronUp, Hash, Loader2 } from 'lucide-react'
 import { useApp } from '../../stores/app'
 import { useAuth } from '../../stores/auth'
 import MessageItem from './MessageItem'
 
 const GROUP_WINDOW_MS = 7 * 60 * 1000
+const BOTTOM_SLACK_MIN = 120
+const BOTTOM_SLACK_MAX = 240
 
-export default function MessageList({ channelId, channel, onDeleteRequest, onReplyRequest }) {
+function isNearBottom(el) {
+  const slack = Math.min(Math.max(el.clientHeight * 0.2, BOTTOM_SLACK_MIN), BOTTOM_SLACK_MAX)
+  return el.scrollHeight - el.scrollTop - el.clientHeight < slack
+}
+
+export default function MessageList({ channelId, channel, onDeleteRequest, onReplyRequest, ref }) {
   const { messages, hasMore, hasNewer, loadingOlder, loadingNewer, loadOlderMessages, loadNewerMessages, jumpTargetId, clearJumpTarget, jumpToLatest } = useApp()
   const me = useAuth((s) => s.user)
 
@@ -23,6 +30,15 @@ export default function MessageList({ channelId, channel, onDeleteRequest, onRep
   const pendingScrollRestore = useRef(null)
   const forceBottom = useRef(false)
   const jumpHighlighted = useRef(null)
+
+  useImperativeHandle(ref, () => ({
+    scrollToBottom: () => {
+      const el = scrollRef.current
+      if (!el) return
+      atBottomRef.current = true
+      el.scrollTop = el.scrollHeight
+    },
+  }))
 
   const firstMessageId = channelMessages[0]?.id ?? null
   const hasMessages = channelMessages.length > 0
@@ -109,7 +125,7 @@ export default function MessageList({ channelId, channel, onDeleteRequest, onRep
   const handleScroll = () => {
     const el = scrollRef.current
     if (!el) return
-    atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+    atBottomRef.current = isNearBottom(el)
   }
 
   const handleLoadOlder = async () => {

@@ -44,7 +44,7 @@ function TypingIndicator({ users }) {
   )
 }
 
-const MessageComposer = forwardRef(function MessageComposer({ channelId, channel }, ref) {
+const MessageComposer = forwardRef(function MessageComposer({ channelId, channel, onSend }, ref) {
   const { typingByChannel, clearTyping, sendMessage, outboxBusy } = useApp()
   const me = useAuth((s) => s.user)
   const [replyTo, setReplyTo] = useState(null)
@@ -312,6 +312,7 @@ const MessageComposer = forwardRef(function MessageComposer({ channelId, channel
     const input = inputRef.current
     const text = input.value.trim()
     if (uploading || outboxBusy || (!text && attachments.length === 0)) return
+    onSend?.()
     setUploading(true)
     try {
       const ok = await sendMessage(text, attachments.map((a) => a.file), replyTo?.id ?? null)

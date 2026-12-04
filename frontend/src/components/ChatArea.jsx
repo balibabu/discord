@@ -16,6 +16,7 @@ export default function ChatArea({ onOpenLeft, rightOpen, onToggleRight }) {
   const [filesOpen, setFilesOpen] = useState(false)
   const [deleting, setDeleting] = useState(null)
   const composerRef = useRef(null)
+  const messageListRef = useRef(null)
   const channel = serverDetail?.channels.find((c) => c.id === activeChannelId)
 
   const handleDragOver = (e) => {
@@ -63,6 +64,7 @@ export default function ChatArea({ onOpenLeft, rightOpen, onToggleRight }) {
       {filesOpen && <FilesModal channelId={activeChannelId} onClose={() => setFilesOpen(false)} />}
       <PinnedBar channelId={activeChannelId} />
       <MessageList
+        ref={messageListRef}
         channelId={activeChannelId}
         channel={channel}
         onDeleteRequest={setDeleting}
@@ -75,7 +77,12 @@ export default function ChatArea({ onOpenLeft, rightOpen, onToggleRight }) {
           onDelete={(m) => deleteMessage(m.id)}
         />
       )}
-      <MessageComposer ref={composerRef} channelId={activeChannelId} channel={channel} />
+      <MessageComposer
+        ref={composerRef}
+        channelId={activeChannelId}
+        channel={channel}
+        onSend={() => messageListRef.current?.scrollToBottom()}
+      />
     </div>
   )
 }

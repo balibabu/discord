@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { useNavigate } from 'react-router-dom'
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy, MessageSquare } from 'lucide-react'
 import remarkGfm from 'remark-gfm'
 import remarkBreaks from 'remark-breaks'
 import rehypeHighlight from 'rehype-highlight'
+import { useApp } from '../stores/app'
 import { copyText } from '../lib/clipboard'
 import 'highlight.js/styles/github-dark.css'
 
 const SPOILER_RE = /\|\|([\s\S]+?)\|\|/g
+const MESSAGE_LINK_RE = /^\/channels\/(\d+)\/(\d+)\/(\d+)\/?$/
+
+const textOf = (node) =>
+  (node?.children ?? []).map((child) => (child.type === 'text' ? child.value : textOf(child))).join('')
 
 function remarkSpoilers() {
   const splitValue = (value) => {
@@ -85,6 +90,34 @@ function CodeBlock({ children }) {
   )
 }
 
+function MessageLink({ path, serverId, channelId, ...props }) {
+  const navigate = useNavigate()
+  const title = useApp((s) => {
+    const detail = s.serverDetails[serverId] ?? (String(s.serverDetail?.id) === serverId ? s.serverDetail : null)
+    const channel = detail?.channels.find((c) => String(c.id) === channelId)
+    const server = s.servers.find((x) => String(x.id) === serverId)
+    const where = channel ? ` in #${channel.name}` : ''
+    const other = server && String(s.activeServerId) !== serverId ? ` (${server.name})` : ''
+    return `Jump to message${where}${other}`
+  })
+  return (
+    <a
+      href={path}
+      title={title}
+      aria-label={title}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        e.preventDefault()
+        navigate(path)
+      }}
+      {...props}
+      className="message-link inline-flex items-center rounded-md bg-[#2b2d31] hover:bg-[#3f4147] px-1.5 py-0.5 align-[-4px] text-[#00a8fc] transition-colors"
+    >
+      <MessageSquare className="w-4 h-4" />
+    </a>
+  )
+}
+
 export default function Markdown({ children }) {
   const navigate = useNavigate()
 
@@ -99,6 +132,11 @@ export default function Markdown({ children }) {
       const internal = url && url.origin === window.location.origin && url.pathname.startsWith('/channels/')
       if (internal) {
         const path = url.pathname + url.search + url.hash
+        const message = url.pathname.match(MESSAGE_LINK_RE)
+        const text = textOf(node)
+        if (message && (text === href || text === url.href)) {
+          return <MessageLink path={path} serverId={message[1]} channelId={message[2]} {...props} />
+        }
         return (
           <a
             href={path}

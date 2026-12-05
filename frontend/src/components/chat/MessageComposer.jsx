@@ -7,12 +7,18 @@ import { api } from '../../lib/api'
 import { isTouchDevice } from '../../lib/platform'
 import EmojiPicker from '../EmojiPicker'
 import Avatar from '../Avatar'
-import PendingAttachment from './PendingAttachment'
+import PendingAttachments from './PendingAttachments'
+import { prepareUploads } from '../../lib/imageCompress'
 
 const MAX_ATTACHMENTS = 10
 const TYPING_TIMEOUT_MS = 6000
 const TYPING_THROTTLE_MS = 2500
 const CLIPBOARD_IMAGE_NAME = /^image\.\w+$/i
+const COMPRESS_KEY = 'compressImages'
+
+function readCompress() {
+  return localStorage.getItem(COMPRESS_KEY) !== '0'
+}
 
 function timestampedName(file) {
   if (!CLIPBOARD_IMAGE_NAME.test(file.name)) return file
@@ -50,6 +56,7 @@ const MessageComposer = forwardRef(function MessageComposer({ channelId, channel
   const [replyTo, setReplyTo] = useState(null)
   const [emojiPos, setEmojiPos] = useState(null)
   const [attachments, setAttachments] = useState([])
+  const [compress, setCompress] = useState(readCompress)
   const [uploading, setUploading] = useState(false)
   const [recording, setRecording] = useState(false)
   const [recordSeconds, setRecordSeconds] = useState(0)
@@ -157,6 +164,12 @@ const MessageComposer = forwardRef(function MessageComposer({ channelId, channel
   const clearAttachments = (list) => {
     list.forEach((a) => URL.revokeObjectURL(a.preview))
     setAttachments([])
+  }
+
+  const toggleCompress = () => {
+    const next = !compress
+    localStorage.setItem(COMPRESS_KEY, next ? '1' : '0')
+    setCompress(next)
   }
 
   const startRecording = async () => {
@@ -315,7 +328,8 @@ const MessageComposer = forwardRef(function MessageComposer({ channelId, channel
     onSend?.()
     setUploading(true)
     try {
-      const ok = await sendMessage(text, attachments.map((a) => a.file), replyTo?.id ?? null)
+      const files = await prepareUploads(attachments.map((a) => a.file), compress)
+      const ok = await sendMessage(text, files, replyTo?.id ?? null)
       if (ok === 'queued') {
         queuedText.current = { channelId, text }
         return
@@ -406,11 +420,12 @@ const MessageComposer = forwardRef(function MessageComposer({ channelId, channel
           </div>
         )}
         {attachments.length > 0 && (
-          <div className="flex flex-wrap gap-2 pb-2 mb-2 border-b border-black/20">
-            {attachments.map((item) => (
-              <PendingAttachment key={item.id} item={item} onRemove={() => removeAttachment(item.id)} />
-            ))}
-          </div>
+          <PendingAttachments
+            attachments={attachments}
+            compress={compress}
+            onToggleCompress={toggleCompress}
+            onRemove={removeAttachment}
+          />
         )}
         <div className="flex items-end gap-1">
           <input ref={fileInputRef} type="file" multiple hidden onChange={handleFileChange} />

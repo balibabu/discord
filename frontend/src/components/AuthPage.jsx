@@ -7,6 +7,7 @@ export default function AuthPage() {
   const [mode, setMode] = useState('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const authenticate = useAuth((s) => s.authenticate)
@@ -18,9 +19,15 @@ export default function AuthPage() {
     loadSignupEnabled()
   }, [loadSignupEnabled])
 
+  const mismatch = mode === 'register' && confirm !== '' && confirm !== password
+
   const submit = async (e) => {
     e.preventDefault()
     setError('')
+    if (mode === 'register' && password !== confirm) {
+      setError('Passwords do not match.')
+      return
+    }
     setBusy(true)
     try {
       await authenticate(mode, username.trim(), password)
@@ -84,6 +91,24 @@ export default function AuthPage() {
             />
           </label>
 
+          {mode === 'register' && (
+            <label className="block">
+              <span className="block text-[11px] font-bold text-gray-300 uppercase tracking-wide mb-1.5">Confirm password</span>
+              <input
+                type="password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                autoComplete="new-password"
+                className={`w-full bg-[#1e1f22] border rounded p-2.5 text-sm text-white outline-none transition ${
+                  mismatch ? 'border-red-500' : 'border-transparent focus:border-[#5865f2]'
+                }`}
+                placeholder="••••••••"
+                required
+              />
+              {mismatch && <span className="block text-[11px] text-red-400 mt-1">Passwords do not match</span>}
+            </label>
+          )}
+
           {error && (
             <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded px-3 py-2">
               {error}
@@ -105,6 +130,7 @@ export default function AuthPage() {
             <button
               onClick={() => {
                 setMode(mode === 'login' ? 'register' : 'login')
+                setConfirm('')
                 setError('')
               }}
               className="text-[#00a8fc] hover:underline"

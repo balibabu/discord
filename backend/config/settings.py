@@ -20,6 +20,7 @@ _load_env(BASE_DIR.parent / ".env")
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "django-insecure-local-dev-key-change-me")
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 ALLOWED_HOSTS = [h for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",") if h]
+SIGNUP_ENABLED = os.environ.get("DJANGO_SIGNUP_ENABLED", "0") == "1"
 
 INSTALLED_APPS = [
     "daphne",

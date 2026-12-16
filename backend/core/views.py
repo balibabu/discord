@@ -35,7 +35,12 @@ def token_response(user):
 class RegisterView(APIView):
     permission_classes = [AllowAny]
 
+    def get(self, request):
+        return Response({"signup_enabled": settings.SIGNUP_ENABLED})
+
     def post(self, request):
+        if not settings.SIGNUP_ENABLED:
+            return Response({"error": "Registration is disabled."}, status=status.HTTP_403_FORBIDDEN)
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()

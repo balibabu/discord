@@ -4,6 +4,16 @@ import { api } from '../lib/api'
 export const useAuth = create((set) => ({
   user: null,
   ready: false,
+  signupEnabled: null,
+
+  loadSignupEnabled: async () => {
+    try {
+      const { data } = await api.get('/auth/register/')
+      set({ signupEnabled: !!data.signup_enabled })
+    } catch {
+      set({ signupEnabled: false })
+    }
+  },
 
   init: async () => {
     if (!localStorage.getItem('token')) {

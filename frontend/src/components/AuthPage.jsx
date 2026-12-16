@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MessageSquare, Volume2, MonitorUp } from 'lucide-react'
 import { useAuth } from '../stores/auth'
@@ -10,7 +10,13 @@ export default function AuthPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const authenticate = useAuth((s) => s.authenticate)
+  const signupEnabled = useAuth((s) => s.signupEnabled)
+  const loadSignupEnabled = useAuth((s) => s.loadSignupEnabled)
   const navigate = useNavigate()
+
+  useEffect(() => {
+    loadSignupEnabled()
+  }, [loadSignupEnabled])
 
   const submit = async (e) => {
     e.preventDefault()
@@ -93,18 +99,20 @@ export default function AuthPage() {
           </button>
         </form>
 
-        <p className="text-xs text-gray-400 text-center">
-          {mode === 'login' ? "Need an account? " : 'Already registered? '}
-          <button
-            onClick={() => {
-              setMode(mode === 'login' ? 'register' : 'login')
-              setError('')
-            }}
-            className="text-[#00a8fc] hover:underline"
-          >
-            {mode === 'login' ? 'Register' : 'Log In'}
-          </button>
-        </p>
+        {signupEnabled && (
+          <p className="text-xs text-gray-400 text-center">
+            {mode === 'login' ? "Need an account? " : 'Already registered? '}
+            <button
+              onClick={() => {
+                setMode(mode === 'login' ? 'register' : 'login')
+                setError('')
+              }}
+              className="text-[#00a8fc] hover:underline"
+            >
+              {mode === 'login' ? 'Register' : 'Log In'}
+            </button>
+          </p>
+        )}
 
         <div className="flex items-center justify-center gap-6 pt-2 border-t border-white/5 text-[10px] text-gray-500">
           <span className="flex items-center gap-1.5"><Volume2 className="w-3.5 h-3.5" /> Voice channels</span>

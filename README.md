@@ -22,7 +22,7 @@ A self-hosted, Discord-like app with the essentials: servers, text channels, mar
 ```bash
 cd backend
 uv sync
-cp ../env.sample ../.env   # optional; defaults work for local dev
+cp ../env.sample ../.env   # optional, but registration stays closed without DJANGO_SIGNUP_ENABLED=1
 uv run python manage.py migrate
 uv run daphne -b 0.0.0.0 -p 8000 config.asgi:application
 ```
@@ -41,6 +41,7 @@ For LAN testing, open `http://<your-lan-ip>:5173` on other devices (Vite listens
 
 ### Notes
 
+- **Registration is closed by default.** Set `DJANGO_SIGNUP_ENABLED=1` in `.env` (or the process environment) to let anyone create an account. Existing users can always log in; admins can add users at `/admin/`.
 - ICE uses a public STUN server (`stun:stun.l.google.com:19302`); for internet-facing deployments add a TURN server (`coturn`) to `frontend/src/ws/rtc.js`.
 - Django admin available at `/admin/` (create a superuser with `uv run python manage.py createsuperuser`).
 - Reset everything: delete `backend/db.sqlite3` and re-run migrations.

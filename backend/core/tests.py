@@ -239,6 +239,54 @@ class MessageReactionTests(TransactionTestCase):
         await comm.disconnect()
 
 
+class SignupGateTests(TestCase):
+    url = "/api/auth/register/"
+
+    def _client(self):
+        from django.test import Client
+
+        return Client()
+
+    def _register(self, username="gateuser"):
+        return self._client().post(
+            self.url, {"username": username, "password": "pass1234"}
+        )
+
+    def test_disabled_rejects_signup(self):
+        with override_settings(SIGNUP_ENABLED=False):
+            response = self._register()
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.json()["error"], "Registration is disabled.")
+        self.assertFalse(User.objects.filter(username="gateuser").exists())
+
+    def test_disabled_reports_flag(self):
+        with override_settings(SIGNUP_ENABLED=False):
+            response = self._client().get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"signup_enabled": False})
+
+    def test_enabled_allows_signup(self):
+        with override_settings(SIGNUP_ENABLED=True):
+            response = self._register()
+        self.assertEqual(response.status_code, 201)
+        self.assertIn("token", response.json())
+        self.assertTrue(User.objects.filter(username="gateuser").exists())
+
+    def test_enabled_reports_flag(self):
+        with override_settings(SIGNUP_ENABLED=True):
+            response = self._client().get(self.url)
+        self.assertEqual(response.json(), {"signup_enabled": True})
+
+    def test_disabled_does_not_affect_login(self):
+        User.objects.create_user(username="existing", password="pass1234")
+        with override_settings(SIGNUP_ENABLED=False):
+            response = self._client().post(
+                "/api/auth/login/", {"username": "existing", "password": "pass1234"}
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("token", response.json())
+
+
 class AvatarTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="avuser", password="pass1234")

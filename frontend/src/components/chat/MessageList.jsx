@@ -14,7 +14,7 @@ function isNearBottom(el) {
 }
 
 export default function MessageList({ channelId, channel, onDeleteRequest, onReplyRequest, ref }) {
-  const { messages, hasMore, hasNewer, loadingOlder, loadingNewer, loadOlderMessages, loadNewerMessages, jumpTargetId, clearJumpTarget, jumpToLatest } = useApp()
+  const { messages, hasMore, hasNewer, loadingOlder, loadingNewer, loadOlderMessages, loadNewerMessages, jumpTargetId, jumpNonce, clearJumpTarget, jumpToLatest } = useApp()
   const me = useAuth((s) => s.user)
 
   const channelMessages = messages[channelId] || []
@@ -94,8 +94,8 @@ export default function MessageList({ channelId, channel, onDeleteRequest, onRep
       return
     }
     if (jumpTargetId && jumpTargetPresent) {
-      if (jumpHighlighted.current !== jumpTargetId) {
-        jumpHighlighted.current = jumpTargetId
+      if (jumpHighlighted.current !== jumpNonce) {
+        jumpHighlighted.current = jumpNonce
         const target = el.querySelector(`[data-message-id="${jumpTargetId}"]`)
         if (target) {
           atBottomRef.current = false
@@ -109,7 +109,7 @@ export default function MessageList({ channelId, channel, onDeleteRequest, onRep
       el.scrollTop = el.scrollHeight - pendingScrollRestore.current
       pendingScrollRestore.current = null
     }
-  }, [channelMessages.length, channelId, jumpTargetId, firstMessageId, jumpTargetPresent])
+  }, [channelMessages.length, channelId, jumpTargetId, firstMessageId, jumpTargetPresent, jumpNonce])
 
   useEffect(() => {
     if (jumpTargetId == null) jumpHighlighted.current = null
@@ -120,7 +120,7 @@ export default function MessageList({ channelId, channel, onDeleteRequest, onRep
       const timer = setTimeout(() => clearJumpTarget(), 2500)
       return () => clearTimeout(timer)
     }
-  }, [jumpTargetId, channelMessages, clearJumpTarget])
+  }, [jumpTargetId, jumpNonce, channelMessages, clearJumpTarget])
 
   const handleScroll = () => {
     const el = scrollRef.current

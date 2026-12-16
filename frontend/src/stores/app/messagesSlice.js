@@ -11,6 +11,7 @@ export const createMessagesSlice = (set, get) => ({
   loadingNewer: {},
   pinnedMessages: {},
   jumpTargetId: null,
+  jumpNonce: 0,
 
   loadMessages: async (channelId) => {
     if (get().messages[channelId]) return
@@ -112,7 +113,12 @@ export const createMessagesSlice = (set, get) => ({
   },
 
   jumpToMessage: async (channelId, messageId) => {
-    set({ activeChannelId: channelId, jumpTargetId: messageId, activeMessageId: messageId })
+    set((s) => ({
+      activeChannelId: channelId,
+      jumpTargetId: messageId,
+      activeMessageId: messageId,
+      jumpNonce: s.jumpNonce + 1,
+    }))
     const state = get()
     if (state.messages[channelId]?.some((m) => m.id === messageId)) return
     const serverId = state.activeServerId

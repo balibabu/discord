@@ -55,6 +55,15 @@ function flushPending(serverId) {
   }
 }
 
+function isViewing(serverId, channelId) {
+  const state = useApp.getState()
+  return (
+    String(serverId) === String(state.activeServerId) &&
+    String(channelId) === String(state.activeChannelId) &&
+    !document.hidden
+  )
+}
+
 function handleEvent(serverId, data) {
   const app = useApp.getState()
   switch (data.kind) {
@@ -74,9 +83,10 @@ function handleEvent(serverId, data) {
     case 'typing-stop':
       app.clearTyping(data.channel_id, data.user_id)
       break
-    case 'message':
+    case 'message': {
+      const viewing = isViewing(serverId, data.message.channel)
       if (data.message.author.id !== useAuth.getState().user?.id) {
-        playReceive()
+        if (!viewing) playReceive()
         showMessageNotification({
           title: data.message.author.username,
           body: data.message.content || data.message.attachment_transcript || 'Sent an attachment',
@@ -85,16 +95,10 @@ function handleEvent(serverId, data) {
       }
       app.clearTyping(data.message.channel, data.message.author.id)
       app.appendMessage(data.message)
-      {
-        const state = useApp.getState()
-        const viewing =
-          String(serverId) === String(state.activeServerId) &&
-          String(data.message.channel) === String(state.activeChannelId) &&
-          !document.hidden
-        if (viewing) state.markChannelRead(data.message.channel)
-        else state.setChannelUnread(data.message.channel, serverId)
-      }
+      if (viewing) app.markChannelRead(data.message.channel)
+      else app.setChannelUnread(data.message.channel, serverId)
       break
+    }
     case 'read':
       if (data.user_id === useAuth.getState().user?.id) app.clearChannelUnread(data.channel_id)
       break

@@ -1,7 +1,9 @@
 import sendSound from '../assets/sounds/send.mp3'
 import incomingSound from '../assets/sounds/incoming.mp3'
+import ringSound from '../assets/sounds/voice-ring.mp3'
 
 let ctx = null
+let ring = null
 
 function audio() {
   if (typeof AudioContext !== 'undefined') {
@@ -42,6 +44,25 @@ export function playSend() {
 
 export function playReceive() {
   playFile(incomingSound)
+}
+
+export function playVoiceRing() {
+  if (ring) return
+  const audio = new Audio(ringSound)
+  audio.volume = 0.6
+  audio.onended = () => {
+    if (ring === audio) ring = null
+  }
+  audio.play().catch(() => {
+    if (ring === audio) ring = null
+  })
+  ring = audio
+}
+
+export function stopVoiceRing() {
+  if (!ring) return
+  ring.pause()
+  ring = null
 }
 
 export function playJoinVoice() {

@@ -1,5 +1,5 @@
 import { useVoice } from '../../stores/voice'
-import { playPeerJoin } from '../../lib/sounds'
+import { playPeerJoin, playVoiceRing } from '../../lib/sounds'
 import { rtc, myId } from './state'
 import { send } from './socket'
 import { startRelay, stopRecorder, handleRtcDown } from './relay'
@@ -102,20 +102,21 @@ export async function negotiate(peerKey) {
 }
 
 export function handleVoiceState(serverId, participants) {
-  useVoice.getState().setServerParticipants(serverId, participants)
-  if (String(serverId) !== String(useVoice.getState().voiceServerId)) return
-  const prev = useVoice.getState().participants
-  if (useVoice.getState().inVoice) {
-    const known = new Set(prev.map((p) => String(p.id)))
-    const newcomer = participants.find((p) => String(p.id) !== String(myId()) && !known.has(String(p.id)))
-    if (newcomer) playPeerJoin()
-  }
-  useVoice.getState().setParticipants(participants)
+  const voice = useVoice.getState()
+  const prev = voice.serverParticipants[serverId]
+  const me = String(myId())
+  const known = new Set((prev || []).map((p) => String(p.id)))
+  const newcomer = participants.some((p) => String(p.id) !== me && !known.has(String(p.id)))
+  const inVoiceHere = voice.inVoice && String(serverId) === String(voice.voiceServerId)
+  voice.setServerParticipants(serverId, participants)
+  if (newcomer && prev && !inVoiceHere) playVoiceRing()
+  if (String(serverId) !== String(voice.voiceServerId)) return
+  if (inVoiceHere && newcomer) playPeerJoin()
+  voice.setParticipants(participants)
   if (!useVoice.getState().inVoice) {
     teardownAllPeers()
     return
   }
-  const me = String(myId())
   const active = new Set(participants.map((p) => String(p.id)))
   for (const key of Object.keys(rtc.peers)) {
     if (!active.has(key)) removePeer(key)

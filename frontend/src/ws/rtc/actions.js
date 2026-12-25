@@ -8,6 +8,7 @@ import {
   playUndeafen,
   playShareStart,
   playShareStop,
+  stopVoiceRing,
 } from '../../lib/sounds'
 import { rtc, myId } from './state'
 import { connectRtc, send, stopLocalTracks } from './socket'
@@ -22,6 +23,7 @@ export async function joinVoice(serverId, channelName) {
   } catch {
     rtc.localStream = null
   }
+  stopVoiceRing()
   playJoinVoice()
   useVoice.getState().setLocalState({
     inVoice: true,

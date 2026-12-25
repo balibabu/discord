@@ -16,6 +16,11 @@ async def kick_user_sockets(user_id, keep_device=None):
         await layer.send(channel_name, {"type": "session.kick", "code": SESSION_REVOKED_CLOSE_CODE})
 
 
+def revoke_tokens(user):
+    Token.objects.filter(user=user).delete()
+    async_to_sync(kick_user_sockets)(user.id)
+
+
 def rotate_token(user, keep_device=None):
     with transaction.atomic():
         Token.objects.filter(user=user).delete()

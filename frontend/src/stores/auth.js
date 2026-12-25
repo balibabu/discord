@@ -1,12 +1,10 @@
 import { create } from 'zustand'
-import { api } from '../lib/api'
+import { api, redirectToLogin, SESSION_ENDED_NOTICE } from '../lib/api'
 import { getDeviceId } from '../lib/device'
 
+const LOGGED_OUT_EVERYWHERE_NOTICE = 'You have been logged out of all devices.'
 const deviceConfig = () => ({ headers: { 'X-Device-Id': getDeviceId() } })
-
-function storeRotatedToken(data) {
-  if (data?.token) localStorage.setItem('token', data.token)
-}
+let logoutEverywhere = false
 
 export const useAuth = create((set) => ({
   user: null,
@@ -57,12 +55,18 @@ export const useAuth = create((set) => ({
       { current_password: currentPassword, new_password: newPassword },
       deviceConfig(),
     )
-    storeRotatedToken(data)
+    if (data.token) localStorage.setItem('token', data.token)
   },
 
-  logoutAllDevices: async (password) => {
-    const { data } = await api.post('/auth/logout-all/', { password }, deviceConfig())
-    storeRotatedToken(data)
+  logoutAllDevices: async () => {
+    logoutEverywhere = true
+    try {
+      await api.post('/auth/logout-all/')
+    } catch (err) {
+      logoutEverywhere = false
+      throw err
+    }
+    redirectToLogin(LOGGED_OUT_EVERYWHERE_NOTICE)
   },
 
   logout: () => {
@@ -70,9 +74,5 @@ export const useAuth = create((set) => ({
     set({ user: null })
   },
 
-  expire: () => {
-    localStorage.removeItem('token')
-    sessionStorage.setItem('sessionExpired', '1')
-    if (window.location.pathname !== '/login') window.location.href = '/login'
-  },
+  expire: () => redirectToLogin(logoutEverywhere ? LOGGED_OUT_EVERYWHERE_NOTICE : SESSION_ENDED_NOTICE),
 }))

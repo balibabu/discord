@@ -25,11 +25,8 @@ export default function ProfileSettingsModal({ onClose }) {
   const [passError, setPassError] = useState('')
   const [passSaved, setPassSaved] = useState(false)
 
-  const [confirmingLogout, setConfirmingLogout] = useState(false)
-  const [logoutPassword, setLogoutPassword] = useState('')
   const [logoutBusy, setLogoutBusy] = useState(false)
   const [logoutError, setLogoutError] = useState('')
-  const [logoutDone, setLogoutDone] = useState(false)
 
   const letter = (user?.username || '?').trim().charAt(0).toUpperCase()
 
@@ -102,27 +99,17 @@ export default function ProfileSettingsModal({ onClose }) {
     }
   }
 
-  const submitLogoutAll = async (e) => {
-    e.preventDefault()
+  const runLogoutAll = async () => {
     if (logoutBusy) return
     setLogoutError('')
     setLogoutBusy(true)
     try {
-      await logoutAllDevices(logoutPassword)
-      setLogoutDone(true)
-      setConfirmingLogout(false)
-      setLogoutPassword('')
+      await logoutAllDevices()
     } catch (err) {
-      setLogoutError(err.response?.data?.error || 'Could not log out other devices.')
+      setLogoutError(err.response?.data?.detail || 'Could not log out other devices.')
     } finally {
       setLogoutBusy(false)
     }
-  }
-
-  const cancelLogoutAll = () => {
-    setConfirmingLogout(false)
-    setLogoutPassword('')
-    setLogoutError('')
   }
 
   return (
@@ -216,57 +203,22 @@ export default function ProfileSettingsModal({ onClose }) {
         </div>
 
         <div className="border-t border-red-500/20 pt-4">
-          {confirmingLogout ? (
-            <form onSubmit={submitLogoutAll} className="space-y-3">
-              <p className="text-xs text-gray-300 leading-relaxed">
-                This signs out every other device logged into <span className="font-bold text-red-400">@{user?.username}</span>.
-                This device stays signed in. Enter your password to confirm.
-              </p>
-              <input
-                autoFocus
-                type="password"
-                value={logoutPassword}
-                onChange={(e) => setLogoutPassword(e.target.value)}
-                placeholder="Password"
-                autoComplete="current-password"
-                className="w-full bg-[#1e1f22] border border-gray-700 rounded p-2 text-sm text-white focus:outline-none focus:border-red-400"
-              />
-              {logoutError && <p className="text-xs text-red-400">{logoutError}</p>}
-              <div className="flex justify-end gap-3">
-                <button type="button" onClick={cancelLogoutAll} className="px-4 py-2 text-sm text-gray-300 hover:underline">
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={logoutBusy || !logoutPassword}
-                  className="flex items-center gap-1.5 px-5 py-2 text-sm font-medium bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded transition"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  Log Out of All Devices
-                </button>
-              </div>
-            </form>
-          ) : (
-            <div className="flex items-center justify-between gap-3">
-              <div className="leading-tight">
-                <p className="text-xs font-bold text-gray-300 uppercase tracking-wide">Sessions</p>
-                <p className="text-[10px] text-gray-500 mt-0.5">
-                  {logoutDone ? 'All other devices have been logged out.' : 'Signs out every other device. This device stays signed in.'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setLogoutDone(false)
-                  setConfirmingLogout(true)
-                }}
-                className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-red-400 border border-red-500/40 hover:bg-red-500/10 rounded transition shrink-0"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                Log Out of All Devices
-              </button>
+          <div className="flex items-center justify-between gap-3">
+            <div className="leading-tight">
+              <p className="text-xs font-bold text-gray-300 uppercase tracking-wide">Sessions</p>
+              <p className="text-[10px] text-gray-500 mt-0.5">Signs out every device, including this one.</p>
             </div>
-          )}
+            <button
+              type="button"
+              disabled={logoutBusy}
+              onClick={runLogoutAll}
+              className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-red-400 border border-red-500/40 hover:bg-red-500/10 disabled:opacity-50 rounded transition shrink-0"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              {logoutBusy ? 'Logging out…' : 'Log Out of All Devices'}
+            </button>
+          </div>
+          {logoutError && <p className="text-xs text-red-400 mt-2">{logoutError}</p>}
         </div>
 
         <div className="flex justify-end pt-1">

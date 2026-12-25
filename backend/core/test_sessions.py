@@ -15,7 +15,7 @@ from .tests import ORIGIN_HEADERS, drain_events
 
 User = get_user_model()
 
-PASSWORD_URL = "/api/auth/logout-all/"
+LOGOUT_ALL_URL = "/api/auth/logout-all/"
 OLD_PASSWORD = "pass1234"
 NEW_PASSWORD = "newpass1234"
 
@@ -36,8 +36,8 @@ def change_password(client):
     )
 
 
-def logout_all(client, password=OLD_PASSWORD):
-    return client.post(PASSWORD_URL, json.dumps({"password": password}), content_type="application/json")
+def logout_all(client):
+    return client.post(LOGOUT_ALL_URL)
 
 
 class TokenRotationApiTests(TestCase):
@@ -73,36 +73,29 @@ class TokenRotationApiTests(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(OLD_PASSWORD))
 
-    def test_logout_all_requires_password(self):
-        response = logout_all(client_for(self.token.key), password="")
-        self.assertEqual(response.status_code, 400)
-        self.assertTrue(Token.objects.filter(key=self.token.key).exists())
-
-    def test_logout_all_rejects_wrong_password(self):
-        response = logout_all(client_for(self.token.key), password="wrongpass")
-        self.assertEqual(response.status_code, 403)
-        self.assertEqual(response.json()["error"], "Incorrect password.")
-        self.assertTrue(Token.objects.filter(key=self.token.key).exists())
-
-    def test_logout_all_rotates_token(self):
+    def test_logout_all_deletes_token_without_any_payload(self):
         response = logout_all(client_for(self.token.key))
         self.assertEqual(response.status_code, 200)
-        new_key = response.json()["token"]
-        self.assertNotEqual(new_key, self.token.key)
+        self.assertEqual(response.json(), {"ok": True})
+        self.assertFalse(Token.objects.filter(user=self.user).exists())
         self.assertEqual(client_for(self.token.key).get("/api/auth/me/").status_code, 401)
-        self.assertEqual(client_for(new_key).get("/api/auth/me/").status_code, 200)
+
+    def test_logout_all_ignores_device_header(self):
+        response = logout_all(client_for(self.token.key, "here"))
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Token.objects.filter(user=self.user).exists())
 
     def test_logout_all_requires_authentication(self):
-        self.assertEqual(Client().post(PASSWORD_URL).status_code, 401)
+        self.assertEqual(Client().post(LOGOUT_ALL_URL).status_code, 401)
         self.assertTrue(Token.objects.filter(key=self.token.key).exists())
 
-    def test_login_after_rotation_returns_rotated_token(self):
-        response = logout_all(client_for(self.token.key))
-        new_key = response.json()["token"]
+    def test_login_after_logout_all_issues_fresh_token(self):
+        logout_all(client_for(self.token.key))
         response = Client().post(
             "/api/auth/login/", json.dumps({"username": "rotator", "password": OLD_PASSWORD}), content_type="application/json"
         )
-        self.assertEqual(response.json()["token"], new_key)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotEqual(response.json()["token"], self.token.key)
         self.assertEqual(Token.objects.filter(user=self.user).count(), 1)
 
 
@@ -160,7 +153,7 @@ class LiveSessionKickTests(TransactionTestCase):
         await rejoined.disconnect()
         await here.disconnect()
 
-    async def test_logout_all_kicks_only_other_devices(self):
+    async def test_logout_all_kicks_every_device_including_requester(self):
         user, server, channel, token = await self._user_on_server("loggedout")
         here = await self._connect(server, token.key, "here")
         there = await self._connect(server, token.key, "there")
@@ -168,25 +161,16 @@ class LiveSessionKickTests(TransactionTestCase):
 
         response = await database_sync_to_async(lambda: logout_all(client_for(token.key, "here")))()
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.json()["token"])
-
-        await self._assert_kicked(there)
-        self.assertTrue(await here.receive_nothing(timeout=0.3))
-        await self._assert_alive(here, channel)
-        await here.disconnect()
-
-    async def test_logout_all_without_device_kicks_every_socket(self):
-        user, server, channel, token = await self._user_on_server("nodevice")
-        here = await self._connect(server, token.key, "here")
-        there = await self._connect(server, token.key, "there")
-        await drain_events(here)
-
-        response = await database_sync_to_async(lambda: logout_all(client_for(token.key)))()
-        self.assertEqual(response.status_code, 200)
 
         await self._assert_kicked(there)
         await self._assert_kicked(here)
         self.assertFalse(session_channels.get(user.id))
+        rejected = WebsocketCommunicator(
+            application, f"/ws/chat/{server.id}/?token={token.key}&device=here", headers=ORIGIN_HEADERS
+        )
+        connected, code = await rejected.connect()
+        self.assertFalse(connected)
+        self.assertEqual(code, 4001)
 
     async def test_logout_all_leaves_other_users_connected(self):
         user, server, channel, token = await self._user_on_server("owner")

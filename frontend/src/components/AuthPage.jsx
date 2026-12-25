@@ -3,10 +3,13 @@ import { useNavigate } from 'react-router-dom'
 import { MessageSquare, Volume2, MonitorUp } from 'lucide-react'
 import { useAuth } from '../stores/auth'
 
+import { SESSION_ENDED_NOTICE } from '../lib/api'
+
 function takeSessionExpiredNotice() {
-  if (!sessionStorage.getItem('sessionExpired')) return ''
+  const notice = sessionStorage.getItem('sessionExpired')
+  if (notice === null) return ''
   sessionStorage.removeItem('sessionExpired')
-  return 'Your session has ended. Please log in again.'
+  return notice || SESSION_ENDED_NOTICE
 }
 
 export default function AuthPage() {

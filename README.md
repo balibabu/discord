@@ -8,7 +8,7 @@ A self-hosted, Discord-like app with the essentials: servers, text channels, mar
 ## Features
 
 - Username/password auth (token based)
-- Session revocation: changing the password or using **Log Out of All Devices** in Profile Settings invalidates the account token, so every other device gets `401` on its next request and its live chat/voice sockets are closed immediately; the device that performed the action stays signed in
+- Session revocation: changing the password or using **Log Out of All Devices** in Profile Settings invalidates the account token, so every affected device gets `401` on its next request and its live chat/voice sockets are closed immediately. Changing the password keeps the current device signed in; **Log Out of All Devices** signs out every device, including the current one
 - Servers with auto-created `#general` text channel + `General Voice` voice channel
 - Text channels with markdown messages (bold, italic, code blocks, tables, multiline) and history
 - Online/offline member list, live presence updates

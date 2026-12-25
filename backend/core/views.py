@@ -24,7 +24,7 @@ from .serializers import (
     ServerSerializer,
     UserSerializer,
 )
-from .sessions import rotate_token
+from .sessions import revoke_tokens, rotate_token
 from .transcription import transcribe, transcribe_message, transcription_ready
 
 
@@ -101,12 +101,8 @@ class PasswordChangeView(APIView):
 
 class LogoutAllView(APIView):
     def post(self, request):
-        password = request.data.get("password")
-        if not password:
-            return Response({"error": "Password is required."}, status=status.HTTP_400_BAD_REQUEST)
-        if not request.user.check_password(password):
-            return Response({"error": "Incorrect password."}, status=status.HTTP_403_FORBIDDEN)
-        return Response({"ok": True, "token": rotate_token(request.user, requesting_device(request))})
+        revoke_tokens(request.user)
+        return Response({"ok": True})
 
 
 class UserListView(APIView):

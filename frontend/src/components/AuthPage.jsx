@@ -3,12 +3,19 @@ import { useNavigate } from 'react-router-dom'
 import { MessageSquare, Volume2, MonitorUp } from 'lucide-react'
 import { useAuth } from '../stores/auth'
 
+function takeSessionExpiredNotice() {
+  if (!sessionStorage.getItem('sessionExpired')) return ''
+  sessionStorage.removeItem('sessionExpired')
+  return 'Your session has ended. Please log in again.'
+}
+
 export default function AuthPage() {
   const [mode, setMode] = useState('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState(takeSessionExpiredNotice)
   const [busy, setBusy] = useState(false)
   const authenticate = useAuth((s) => s.authenticate)
   const signupEnabled = useAuth((s) => s.signupEnabled)
@@ -24,6 +31,7 @@ export default function AuthPage() {
   const submit = async (e) => {
     e.preventDefault()
     setError('')
+    setNotice('')
     if (mode === 'register' && password !== confirm) {
       setError('Passwords do not match.')
       return
@@ -62,6 +70,12 @@ export default function AuthPage() {
             Welcome back! Pick up right where you left off.
           </p>
         </div>
+
+        {notice && (
+          <div className="text-xs text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded px-3 py-2">
+            {notice}
+          </div>
+        )}
 
         <form onSubmit={submit} className="space-y-4">
           <label className="block">

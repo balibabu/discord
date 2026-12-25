@@ -13,6 +13,7 @@ api.interceptors.response.use(
   (err) => {
     if (err.response?.status === 401 && !err.config.url.includes('/auth/')) {
       localStorage.removeItem('token')
+      sessionStorage.setItem('sessionExpired', '1')
       window.location.href = '/login'
     }
     return Promise.reject(err)

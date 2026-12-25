@@ -28,6 +28,7 @@ urlpatterns = [
     path("api/auth/login/", views.LoginView.as_view()),
     path("api/auth/me/", views.MeView.as_view()),
     path("api/auth/password/", views.PasswordChangeView.as_view()),
+    path("api/auth/logout-all/", views.LogoutAllView.as_view()),
     path("api/users/", views.UserListView.as_view()),
     path("api/servers/", views.ServerListView.as_view()),
     path("api/servers/<int:server_id>/", views.ServerDetailView.as_view()),

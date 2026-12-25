@@ -17,11 +17,11 @@ class BaseServerConsumer(AsyncJsonWebsocketConsumer):
         self.user = None
         self.server_id = None
         self.group_name = None
+        self.device_id = None
+        self.token_key = ""
 
     @database_sync_to_async
-    def authenticate(self, server_id):
-        params = parse_qs(self.scope["query_string"].decode())
-        token_key = (params.get("token") or [""])[0]
+    def authenticate(self, server_id, token_key):
         try:
             token = Token.objects.select_related("user").get(key=token_key)
         except Token.DoesNotExist:
@@ -34,15 +34,24 @@ class BaseServerConsumer(AsyncJsonWebsocketConsumer):
             return None
         return token.user
 
+    @database_sync_to_async
+    def token_active(self):
+        return Token.objects.filter(key=self.token_key).exists()
+
     async def connect(self):
         self.server_id = self.scope["url_route"]["kwargs"]["server_id"]
         params = parse_qs(self.scope["query_string"].decode())
         self.device_id = (params.get("device") or [""])[0] or self.channel_name
-        self.user = await self.authenticate(self.server_id)
+        self.token_key = (params.get("token") or [""])[0]
+        self.user = await self.authenticate(self.server_id, self.token_key)
         if self.user is None:
             await self.close(code=4001)
             return
         session_channels[self.user.id][self.channel_name] = self.device_id
+        if not await self.token_active():
+            session_channels[self.user.id].pop(self.channel_name, None)
+            await self.close(code=4001)
+            return
         await self.after_auth()
 
     async def after_auth(self):
@@ -58,7 +67,7 @@ class BaseServerConsumer(AsyncJsonWebsocketConsumer):
         await self.on_disconnect()
 
     async def session_kick(self, event):
-        await self.close(code=4010)
+        await self.close(code=event.get("code", 4010))
 
     async def on_disconnect(self):
         raise NotImplementedError

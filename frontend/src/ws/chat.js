@@ -166,6 +166,11 @@ export function connectChat(serverId) {
     delete connectingAt[serverId]
     if (chatSockets[serverId] !== ws) return
     delete chatSockets[serverId]
+    if (event.code === 4002) {
+      desiredServers.delete(serverId)
+      useAuth.getState().expire()
+      return
+    }
     if (event.code === 4010) {
       desiredServers.delete(serverId)
       useApp.getState().setSessionPrompt(serverId)

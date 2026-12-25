@@ -21,6 +21,8 @@ from .serializers import MessageSerializer
 
 User = get_user_model()
 
+ORIGIN_HEADERS = [(b"origin", b"http://localhost")]
+
 
 async def drain_events(comm):
     while not await comm.receive_nothing():
@@ -45,8 +47,8 @@ class MessageEditDeleteTests(TransactionTestCase):
         owner_token = await database_sync_to_async(lambda: Token.objects.create(user=owner).key)()
         other_token = await database_sync_to_async(lambda: Token.objects.create(user=other).key)()
 
-        owner_comm = WebsocketCommunicator(application, f"/ws/chat/{server.id}/?token={owner_token}")
-        other_comm = WebsocketCommunicator(application, f"/ws/chat/{server.id}/?token={other_token}")
+        owner_comm = WebsocketCommunicator(application, f"/ws/chat/{server.id}/?token={owner_token}", headers=ORIGIN_HEADERS)
+        other_comm = WebsocketCommunicator(application, f"/ws/chat/{server.id}/?token={other_token}", headers=ORIGIN_HEADERS)
         await owner_comm.connect()
         await other_comm.connect()
         await drain_events(owner_comm)
@@ -86,7 +88,7 @@ class MessageEditDeleteTests(TransactionTestCase):
 class MessageReplyTests(TransactionTestCase):
     async def _connect(self, server, user):
         token = await database_sync_to_async(lambda: Token.objects.create(user=user).key)()
-        comm = WebsocketCommunicator(application, f"/ws/chat/{server.id}/?token={token}")
+        comm = WebsocketCommunicator(application, f"/ws/chat/{server.id}/?token={token}", headers=ORIGIN_HEADERS)
         await comm.connect()
         await drain_events(comm)
         return comm
@@ -178,7 +180,7 @@ class MessageReplyTests(TransactionTestCase):
 class MessageReactionTests(TransactionTestCase):
     async def _connect(self, server, user):
         token = await database_sync_to_async(lambda: Token.objects.create(user=user).key)()
-        comm = WebsocketCommunicator(application, f"/ws/chat/{server.id}/?token={token}")
+        comm = WebsocketCommunicator(application, f"/ws/chat/{server.id}/?token={token}", headers=ORIGIN_HEADERS)
         await comm.connect()
         await drain_events(comm)
         return comm
@@ -463,8 +465,8 @@ class UploadTests(TestCase):
         owner_token = await database_sync_to_async(lambda: Token.objects.create(user=owner).key)()
         other_token = await database_sync_to_async(lambda: Token.objects.create(user=other).key)()
 
-        owner_comm = WebsocketCommunicator(application, f"/ws/rtc/{server.id}/?token={owner_token}")
-        other_comm = WebsocketCommunicator(application, f"/ws/rtc/{server.id}/?token={other_token}")
+        owner_comm = WebsocketCommunicator(application, f"/ws/rtc/{server.id}/?token={owner_token}", headers=ORIGIN_HEADERS)
+        other_comm = WebsocketCommunicator(application, f"/ws/rtc/{server.id}/?token={other_token}", headers=ORIGIN_HEADERS)
         await owner_comm.connect()
         await other_comm.connect()
         await drain_events(owner_comm)

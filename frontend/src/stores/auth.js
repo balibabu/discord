@@ -1,5 +1,12 @@
 import { create } from 'zustand'
 import { api } from '../lib/api'
+import { getDeviceId } from '../lib/device'
+
+const deviceConfig = () => ({ headers: { 'X-Device-Id': getDeviceId() } })
+
+function storeRotatedToken(data) {
+  if (data?.token) localStorage.setItem('token', data.token)
+}
 
 export const useAuth = create((set) => ({
   user: null,
@@ -45,11 +52,27 @@ export const useAuth = create((set) => ({
   },
 
   changePassword: async (currentPassword, newPassword) => {
-    await api.post('/auth/password/', { current_password: currentPassword, new_password: newPassword })
+    const { data } = await api.post(
+      '/auth/password/',
+      { current_password: currentPassword, new_password: newPassword },
+      deviceConfig(),
+    )
+    storeRotatedToken(data)
+  },
+
+  logoutAllDevices: async (password) => {
+    const { data } = await api.post('/auth/logout-all/', { password }, deviceConfig())
+    storeRotatedToken(data)
   },
 
   logout: () => {
     localStorage.removeItem('token')
     set({ user: null })
+  },
+
+  expire: () => {
+    localStorage.removeItem('token')
+    sessionStorage.setItem('sessionExpired', '1')
+    if (window.location.pathname !== '/login') window.location.href = '/login'
   },
 }))

@@ -1,5 +1,6 @@
 import { useVoice } from '../../stores/voice'
 import { useApp } from '../../stores/app'
+import { useAuth } from '../../stores/auth'
 import { getDeviceId } from '../../lib/device'
 import { rtc } from './state'
 import { handleVoiceState, handlePeerJoined, handleSignal, teardownAllPeers } from './peers'
@@ -68,6 +69,10 @@ export function connectRtc(serverId) {
   ws.onclose = (event) => {
     if (rtc.sockets[serverId] !== ws) return
     delete rtc.sockets[serverId]
+    if (event.code === 4002) {
+      useAuth.getState().expire()
+      return
+    }
     if (event.code === 4010) {
       const voice = useVoice.getState()
       if (voice.inVoice && String(serverId) === String(voice.voiceServerId)) {

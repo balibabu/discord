@@ -24,12 +24,17 @@ from .serializers import (
     ServerSerializer,
     UserSerializer,
 )
+from .sessions import rotate_token
 from .transcription import transcribe, transcribe_message, transcription_ready
 
 
 def token_response(user):
     token, _ = Token.objects.get_or_create(user=user)
     return {"token": token.key, "user": UserSerializer(user).data}
+
+
+def requesting_device(request):
+    return request.headers.get("X-Device-Id", "").strip() or None
 
 
 class RegisterView(APIView):
@@ -91,7 +96,17 @@ class PasswordChangeView(APIView):
         serializer.is_valid(raise_exception=True)
         request.user.set_password(serializer.validated_data["new_password"])
         request.user.save(update_fields=["password"])
-        return Response({"ok": True})
+        return Response({"ok": True, "token": rotate_token(request.user, requesting_device(request))})
+
+
+class LogoutAllView(APIView):
+    def post(self, request):
+        password = request.data.get("password")
+        if not password:
+            return Response({"error": "Password is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if not request.user.check_password(password):
+            return Response({"error": "Incorrect password."}, status=status.HTTP_403_FORBIDDEN)
+        return Response({"ok": True, "token": rotate_token(request.user, requesting_device(request))})
 
 
 class UserListView(APIView):
